@@ -1,0 +1,126 @@
+{
+  "sizes": [
+    {
+      "case": "size_1",
+      "months": 1,
+      "rows": 2964624,
+      "clean_rows": 2926295,
+      "rows_per_s": 4000089.5,
+      "trials": 3,
+      "median_s": 0.741139,
+      "min_s": 0.735573,
+      "max_s": 0.831068
+    },
+    {
+      "case": "size_2",
+      "months": 2,
+      "rows": 5972150,
+      "clean_rows": 5892352,
+      "rows_per_s": 4744184.62,
+      "trials": 3,
+      "median_s": 1.258836,
+      "min_s": 1.233344,
+      "max_s": 1.266146
+    },
+    {
+      "case": "size_3",
+      "months": 3,
+      "rows": 9554778,
+      "clean_rows": 9415372,
+      "rows_per_s": 4261319.58,
+      "trials": 3,
+      "median_s": 2.242211,
+      "min_s": 2.18906,
+      "max_s": 2.280442
+    },
+    {
+      "case": "size_4",
+      "months": 4,
+      "rows": 13069067,
+      "clean_rows": 12870983,
+      "rows_per_s": 4185674.67,
+      "trials": 3,
+      "median_s": 3.122332,
+      "min_s": 3.083455,
+      "max_s": 3.123509
+    }
+  ],
+  "partitions": [
+    {
+      "case": "partition_4",
+      "partitions": 4,
+      "shuffle_read_bytes": 92431259,
+      "max_tasks": 8,
+      "wide_stage_median_task_ms": 24.5,
+      "wide_stage_max_task_ms": 27.0,
+      "disk_spill_max_bytes": 0,
+      "trials": 3,
+      "median_s": 2.839163,
+      "min_s": 2.713298,
+      "max_s": 2.951609
+    },
+    {
+      "case": "partition_8",
+      "partitions": 8,
+      "shuffle_read_bytes": 95905782,
+      "max_tasks": 8,
+      "wide_stage_median_task_ms": 92.0,
+      "wide_stage_max_task_ms": 96.0,
+      "disk_spill_max_bytes": 0,
+      "trials": 3,
+      "median_s": 2.788787,
+      "min_s": 2.69748,
+      "max_s": 2.914312
+    },
+    {
+      "case": "partition_16",
+      "partitions": 16,
+      "shuffle_read_bytes": 100906615,
+      "max_tasks": 16,
+      "wide_stage_median_task_ms": 62.5,
+      "wide_stage_max_task_ms": 65.0,
+      "disk_spill_max_bytes": 0,
+      "trials": 3,
+      "median_s": 2.982571,
+      "min_s": 2.815872,
+      "max_s": 3.034546
+    },
+    {
+      "case": "partition_32",
+      "partitions": 32,
+      "shuffle_read_bytes": 107706690,
+      "max_tasks": 32,
+      "wide_stage_median_task_ms": 29.0,
+      "wide_stage_max_task_ms": 38.0,
+      "disk_spill_max_bytes": 0,
+      "trials": 3,
+      "median_s": 3.033551,
+      "min_s": 2.926257,
+      "max_s": 3.037968
+    }
+  ],
+  "cache": {
+    "off": {
+      "trials": 6,
+      "median_s": 1.441471,
+      "min_s": 1.42775,
+      "max_s": 1.464475
+    },
+    "on": {
+      "trials": 6,
+      "median_s": 0.4196025,
+      "min_s": 0.408486,
+      "max_s": 0.424711
+    },
+    "build": {
+      "trials": 2,
+      "median_s": 2.3451155000000004,
+      "min_s": 2.095533,
+      "max_s": 2.594698,
+      "memory_bytes": 251481512.0,
+      "disk_bytes": 0.0
+    },
+    "break_even_queries": 3
+  },
+  "routes_sha256": "526afcf462c07a350b88a1dcc5433a067630cd1c5d13c5263c5be6a9cd2d31ad"
+}

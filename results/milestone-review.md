@@ -1,0 +1,34 @@
+# Milestone experiments and code review
+
+All four technical milestones ran successfully on December 5, 2026. The independent run used the same input files and benchmark configuration as the saved November results. The team recording is pending.
+
+| Milestone | Experiment to show | What to point out |
+| --- | --- | --- |
+| 1. Environment setup and data processing | Run the four-partition Spark smoke check, then show the cleaning counts for January through April 2024. | Spark 4.0.1 summed 1,000 integers to 499,500. The four monthly files contained 13,069,067 trips. Of these, 12,870,983 passed every filter (98.48%). |
+| 2. Analytics and initial evaluation | Run the hourly pickup query on January, then January–February. Keep the query, cores and shuffle settings fixed. | In the original two-size baseline, median time rose from 0.773 to 1.138 seconds. Both results had 168 day/hour groups. The summed counts rose from 2,926,295 to 5,892,352 cleaned trips. |
+| 3. Performance optimization and visualization | Hold January–February fixed. Run the route query at 4, 8, 16 and 32 explicit partitions. Separately, compare repeated route queries with and without a materialized cache. | Median time ranged from 2.944 to 3.236 seconds in the partition sweep. Caching cut the median from 1.522 to 0.485 seconds after a 2.603-second build. The dashboard shows runtime, throughput, shuffle reads and cache cost across five charts. |
+| 4. Testing, documentation and presentation | Run the ten tests, all five analytical queries, the twelve benchmark cases, and the report generator again. Compare outputs against the saved run. | Ten tests passed. Every output row in each of the five tables matched, as did all 36 measured query hashes. Both runs put cache break-even at three queries. |
+
+## What ran for each milestone
+
+**1. Setup and data.** The smoke job exercised four partitions with two local cores. The downloader’s manifest matched all four Parquet files and the zone lookup by SHA-256 and byte count. Ingestion checked and cast seven fields per month. The time checks removed 3,967 rows and the distance check removed no further rows. Invalid fares removed the remaining 194,117. The baseline and final configurations specify the input files, SQL workload, warm-ups and repetitions. [Spark setup](../src/runtime.py) · [Downloader](../scripts/download_data.py) · [Ingestion](../src/ingest.py) · [Cleaning](../src/clean.py) · [Input manifest](final/tlc-manifest.json) · [Counts](final/analytics/quality.json) · [Configurations](../config/)
+
+**2. SQL and baseline.** The initial workloads cover hourly demand, top zones, and trip statistics by six-hour window. The benchmark times Spark's action that collects the SQL result. It logs warm-ups separately. The original two-size run had one warm-up and three measured queries per size. On the four-month input, the hour/day query and the six-hour query both account for all 12,870,983 clean trips. Upper East Side North led the drop-off ranking with 584,266 trips. The saved plans, timings and checks provide the evidence for a milestone check-in. [SQL](../src/queries.py) · [Runner](../src/benchmark.py) · [Original baseline timings](milestone-1/metrics.csv) · [Baseline settings](../config/baseline.json) · [Analytics tables](final/analytics/)
+
+**3. Optimization and charts.** The other two queries calculate fares by pickup zone and rank the top five routes in each hour. The route experiment repartitions the input before ranking. The downstream SQL shuffle count stays at eight. From 4 to 32 explicit partitions, median shuffle reads rose from 88.1 to 102.7 MiB and the widest stage went from 8 to 32 tasks. No partition trial spilled to disk. For caching, the runner used no explicit repartition and reversed the order in the second pair of cases (off, on, on, off). Building the cache used 239.8 MiB of memory and no disk. The stage logs include task counts, median and maximum task time, scan volume, shuffle bytes and spill. [Experiment configurations](../config/experiments.json) · [Stage metrics collector](../src/task_metrics.py) · [Stage records](final/stages.csv) · [Report generator](../src/report.py) · [Offline dashboard](final/report.html) · [Five charts](final/plots/)
+
+**4. Tests and reproducibility.** The fixture covers mixed numeric schemas, invalid rows, missing zone names, duplicate zone keys, fare-per-mile filtering, route ranking, failed benchmarks and stage attribution. The full rerun used the project entry points. The five tables had 168 hourly groups, 20 zone rankings, 4 time windows, 261 fare rows and 120 route rankings. All matched row for row. Both runs produced 12 warm-ups, 36 timed queries, 2 cache builds and 310 stage records. Per-case cleaning counts, query hashes, and the regenerated five-chart report were checked. Installation, execution, results and machine limits are documented in the README. [Tests](../tests/test_milestone.py) · [README](../README.md) · [Original trials](final/metrics.csv) · [Repeat trials](reproduction/metrics.csv) · [Repeat stages](reproduction/stages.csv) · [Repeat settings](reproduction/run.json)
+
+## Benchmark medians
+
+All times are seconds. The presentation uses the saved final run. The original milestone check-in used its own two-size baseline, documented above.
+
+| Workload | Conditions in order | Saved final run | December 5 repeat |
+| --- | --- | --- | --- |
+| Hourly pickups | 1 / 2 / 3 / 4 cumulative months | 0.772 / 1.267 / 2.264 / 3.104 | 0.741 / 1.259 / 2.242 / 3.122 |
+| Route ranking | 4 / 8 / 16 / 32 explicit partitions | 2.981 / 2.944 / 3.065 / 3.236 | 2.839 / 2.789 / 2.983 / 3.034 |
+| Route ranking and cache build | Uncached query / cached query / build | 1.522 / 0.485 / 2.603 | 1.441 / 0.420 / 2.345 |
+
+The size sweep processed 2.96, 5.97, 9.55 and 13.07 million raw trips. Median throughput ranged from 3.84 to 4.72 million raw trips per second in the saved run. At four and eight explicit partitions, the trial ranges overlapped. A small difference between those two medians gives little reason to prefer one setting. For caching, the build cost divided by the per-query saving was 2.51 in the saved run and 2.30 in the repeat. Rounding up gives three queries in both runs. [Saved medians and trial ranges](final/summary.json) · [Repeat medians and trial ranges](reproduction/summary.json)
+
+Both runs used Spark 4.0.1 on one Apple M4 host, two local cores, eight SQL shuffle partitions and adaptive query execution disabled. The query timer covers the result collection, including whatever scans, filters and exchanges the execution plan requires. Quality counts, warm-ups and cache builds are logged separately. The operating-system file cache was left in place. These timings describe this local setup. Worker scaling and a Parquet-versus-CSV comparison are possible follow-ups.
