@@ -66,4 +66,4 @@ The input-size sweep added whole files, so the scan layout changed along with th
 
 ## AI use
 
-OpenAI Codex helped implement the pipeline and experiments, write tests and documentation, run the benchmarks, and prepare the report, slides, and GitHub repository.
+OpenAI Codex assisted in implementing the pipeline and experiments and write tests.
