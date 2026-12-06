@@ -1,90 +1,54 @@
 # NYC Taxi Analytics
 
-COMPSCI 532 · Systems for Data Science
+COMPSCI 532 · Systems for Data Science · Fall 2026
 
-This project reads four months of NYC Yellow Taxi trips with PySpark. The SQL queries cover pickup demand, busy zones, trip length, fares, and routes. The benchmarks measure what happens when the input grows, when Spark repartitions the trips, and when repeated queries use a cache.
+Ankita, Atharv, Saurabh, and Manisha
 
-## Run locally
+We used PySpark to find the busiest taxi zones and routes in New York City, then measured how long Spark took to answer the same questions under different settings. The project uses January through April 2024 Yellow Taxi trip records. Of 13,069,067 records, 12,870,983 passed the cleaning checks.
 
-Use Python 3.12 and JDK 21. Run these commands from the repository root.
+## Project files
 
-```sh
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-export SPARK_LOCAL_IP=127.0.0.1
-python -m src.analytics --smoke
-python -m unittest discover -s tests -v
-```
-
-The smoke check runs a sum across four Spark partitions. The tests use small fixtures and run without the TLC downloads. They check all five SQL queries, the cleaning rules, mixed monthly schemas, unknown zone IDs, and what gets logged when a benchmark query fails. They also check that repartitioning and caching preserve the result and that timed actions have stage metrics.
-
-## Data and SQL queries
-
-```sh
-python scripts/download_data.py
-python -m src.analytics --query all --zones data/raw/taxi_zone_lookup.csv \
-  --output output/analytics data/raw/yellow_tripdata_2024-0[1-4].parquet
-```
-
-The downloader puts the January, February, March, and April 2024 Parquet files and the taxi zone lookup in `data/raw/`. It checks existing downloads against its manifest before reusing them. The committed manifest lists the exact filenames, source URLs, download dates, sizes, and SHA-256 hashes used for the final run. [TLC trip records](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) · [Download manifest](results/final/tlc-manifest.json)
-
-Spark checks the seven required fields in each file and casts them to common types before combining months. The cleaning pass drops missing timestamps, drop-offs at or before pickup, durations over 24 hours, and missing, negative, or non-finite distances and fares. It prints how many trips remain after each step. Pickup hours use New York local time.
-
-| Query | Output |
+| File | What you'll find |
 | --- | --- |
-| `hourly_pickups` | Pickups by day of week and hour. Sunday is day 1. |
+| [PowerPoint](slides/nyc-taxi-analytics.pptx) and [speaker notes](slides/speaker-notes.md) | The seven-slide course presentation. |
+| [Run guide](RUN_PROJECT.md) | Setup, tests, a route walkthrough, and the steps to reproduce the benchmarks and report. |
+| [SQL queries](src/queries.py) and [saved CSVs](results/final/analytics/) | Five reports and the four-month cleaning counts. |
+| [Benchmark configuration](config/experiments.json) and [run files](results/final/) | Trial timings, stage metrics, physical plans, and run settings. |
+| [HTML report](results/final/report.html) and [charts](results/final/plots/) | The performance comparisons. For the HTML report, download the repository and open the file locally. |
+| [Milestone review](results/milestone-review.md) | What we built and how the rerun compared with the original. |
+
+## Data and queries
+
+The [download script](scripts/download_data.py) fetches the four monthly files and the zone lookup from NYC TLC. The [data manifest](results/final/tlc-manifest.json) records the source URLs and checksums. Spark casts seven fields to common types before combining months, since fields such as passenger count can have different types across files. Cleaning drops trips with missing or invalid timestamps, durations over 24 hours, and missing, negative, or non-finite distances or fares.
+
+| Query | What it returns |
+| --- | --- |
+| `hourly_pickups` | Trip counts by day of week and pickup hour in New York time. |
 | `top_zones` | The ten busiest pickup zones and the ten busiest drop-off zones. |
-| `trip_stats_by_time` | Counts, means, and approximate medians of duration and distance, grouped in six-hour pickup windows. |
-| `fare_by_pickup_zone` | Mean base fare and mean fare per mile for trips of at least 0.1 miles, by pickup zone. Spark averages the per-trip ratios. |
-| `routes_by_hour` | The five busiest pickup-to-drop-off zone pairs in each hour, with zone names where the lookup has them. |
+| `trip_stats_by_time` | Mean and approximate median trip duration and distance in six-hour pickup windows. |
+| `fare_by_pickup_zone` | Mean base fare and mean per-trip fare per mile by pickup zone, for trips of at least 0.1 miles. |
+| `routes_by_hour` | The five busiest pickup-to-drop-off zone pairs in each hour. |
 
-The command writes one CSV per query and a `quality.json` file. To preview a single result in the terminal, omit `--output` and pick a query. The [saved analytics](results/final/analytics/) use all four months.
+For pickups from midnight to 1 a.m., West Village to East Village ranked first with **1,940 trips**. [Saved route rankings](results/final/analytics/routes_by_hour.csv)
 
-## Reproduce the benchmarks
+## What the benchmarks showed
 
-```sh
-python -m pip install -r requirements-report.txt
-python -m src.benchmark --config config/experiments.json --output output/benchmark
-cp data/raw/manifest.json output/benchmark/tlc-manifest.json
-cp -R output/analytics output/benchmark/analytics
-python -m src.report --run output/benchmark
-```
+| Experiment | Result |
+| --- | --- |
+| **Input size** | Median hourly pickup time rose from **0.772 s** for January (2.96M trips) to **3.104 s** for all four months (13.07M trips). |
+| **Partition count** | The January–February route query took **2.981, 2.944, 3.065, and 3.236 s** at 4, 8, 16, and 32 explicit partitions. The 4- and 8-partition trial ranges overlapped. From 4 to 32 partitions, median shuffle reads rose from 88.1 to 102.7 MiB. |
+| **Caching** | The same two-month route query took **1.522 s uncached** and **0.485 s after caching**. Building the cache cost **2.603 s** and used about **240 MiB** of memory. At those medians, the third query recovered the build cost. |
 
-Open `output/benchmark/report.html` in a browser. The report works offline with the files in that directory. The [committed report](results/final/report.html) has five charts, and [the run directory](results/final/) has the timings, physical plans, exact settings, quality counts, and stage metrics. Choose a new output directory when rerunning the analytical or benchmark commands.
+We ran Spark 4.0.1 on one Apple M4 host with two local cores, eight SQL shuffle partitions, and adaptive query execution disabled. Each of the 12 cases had one warm-up and three timed queries. The timer covered query result collection, including scans and shuffles used by the query. We measured cache builds separately.
 
-The runner also accepts `--inputs`, `--query`, `--repartition`, `--cache`, and `--repetitions` for a single comparison or a quick check. The config lists the file set and query for each final case. [Experiment config](config/experiments.json) · [Original milestone](results/milestone-1/)
+The input-size sweep added whole files, so the scan layout changed along with the number of trips. Both optimization experiments used the January–February route query. The partition sweep changed the explicit round-robin partition count. The cache experiment used no explicit repartition and ran uncached, cached, cached, then uncached. All cases shared one Spark session and used the operating system’s normal file cache.
 
-### Measurement setup
+## How we checked the results
 
-The final run used Spark 4.0.1 on an Apple M4 with 16 GiB RAM, two local cores, eight SQL shuffle partitions, and adaptive query execution off. Each case had one warm-up and three measured trials. The timer covers `collect()` on the bounded SQL result, including scans, filtering, shuffles, and result transfer when those are part of the plan. Spark runs the quality counts and records the physical plan outside the measured action. Throughput uses input rows before cleaning.
+- Ten automated tests cover schema changes, bad trips, SQL outputs, benchmark failures, and which Spark stages belong to a timed query. [Test suite](tests/test_milestone.py)
+- A separate pandas recount from the raw Parquet files matched all 168 day/hour pickup counts and all 120 route rankings by zone ID and count. [Recount script](scripts/check_analytics.py)
+- The route result stayed the same across 24 timed cache and partition runs. On a separate full rerun, all five SQL reports matched row for row, and all 36 timed query hashes matched the saved run. [Original trials](results/final/metrics.csv) · [Repeat trials](results/reproduction/metrics.csv)
 
-Input size runs the same hourly query as months are added in order. Partitioning holds January and February fixed and changes the explicit round-robin repartition before the route query. Caching uses that same two-month route query without an explicit repartition. The run order was uncached, cached, cached, uncached. The cached cases time `count()` to build the cache before the query warm-up and record memory and disk use separately. Every timed route query produced the same result hash.
+## AI use
 
-### Results and limits
-
-| Input to hourly pickups | Raw trips | Clean trips | Median |
-| --- | ---: | ---: | ---: |
-| January | 2,964,624 | 2,926,295 | 0.772 s |
-| January–February | 5,972,150 | 5,892,352 | 1.267 s |
-| January–March | 9,554,778 | 9,415,372 | 2.264 s |
-| January–April | 13,069,067 | 12,870,983 | 3.104 s |
-
-The largest input had 4.4 times as many trips as January and took about four times as long. The hourly plan projects the fields used for filtering and grouping from Parquet. Each task can aggregate its own rows before Spark shuffles the partial counts.
-
-For the two-month route query, the median times at 4, 8, 16, and 32 explicit partitions were 2.981, 2.944, 3.065, and 3.236 seconds. The trial ranges at 4 and 8 overlapped. As the count went from 4 to 32, median shuffle reads rose from 88.1 to 102.7 MiB and the largest stage grew from 8 to 32 tasks. The partition cases recorded no disk spill. With two local cores, the extra tasks and shuffle traffic are plausible costs. [Stage metrics](results/final/stages.csv)
-
-The route query took 1.522 seconds without caching and 0.485 seconds after building the cache. The build took 2.603 seconds and used about 240 MiB of memory. At these medians, three repeated queries cover the build cost. The cached plan reads cleaned rows from `InMemoryTableScan` and still exchanges data for the route grouping and ranking. [Cached plan](results/final/cache_on_a.plan.txt)
-
-All trials ran on one host and shared one Spark session. The OS file cache was left in place. More monthly files change the scan layout as well as the row count. The route result covers only five pairs per hour, and all trip records come from the same four-month window. The project measures local task parallelism.
-
-## Demo and slides
-
-```sh
-python -m src.analytics --query routes_by_hour --zones data/raw/taxi_zone_lookup.csv \
-  data/raw/yellow_tripdata_2024-0[1-4].parquet
-```
-
-The command prints the cleaning counts and ranks five routes per pickup hour. The first row shows the busiest route from midnight to 1 a.m. across all four months, West Village to East Village with 1,940 trips. Open the [report](results/final/report.html) to see how route time and shuffle reads changed with partition count.
-
-The [milestone review](results/milestone-review.md) compares the saved results with an independent rerun. The [course presentation](slides/nyc-taxi-analytics.pptx) includes timed speaker notes. The [rehearsal copy](slides/speaker-notes.md) includes the four-month demo command and both screen cues. The talk is timed for 7 minutes 30 seconds.
+OpenAI Codex helped implement the pipeline and experiments, write tests and documentation, run the benchmarks, and prepare the report, slides, and GitHub repository.
