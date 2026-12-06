@@ -10,8 +10,7 @@ We used PySpark to find the busiest taxi zones and routes in New York City, then
 
 | File | What you'll find |
 | --- | --- |
-| [PowerPoint](slides/nyc-taxi-analytics.pptx) and [speaker notes](slides/speaker-notes.md) | The seven-slide course presentation. |
-| [Run guide](RUN_PROJECT.md) | Setup, tests, a route walkthrough, and the steps to reproduce the benchmarks and report. |
+| [PowerPoint](slides/nyc-taxi-analytics.pptx) | The seven-slide course presentation. |
 | [SQL queries](src/queries.py) and [saved CSVs](results/final/analytics/) | Five reports and the four-month cleaning counts. |
 | [Benchmark configuration](config/experiments.json) and [run files](results/final/) | Trial timings, stage metrics, physical plans, and run settings. |
 | [HTML report](results/final/report.html) and [charts](results/final/plots/) | The performance comparisons. For the HTML report, download the repository and open the file locally. |
@@ -30,6 +29,22 @@ The [download script](scripts/download_data.py) fetches the four monthly files a
 | `routes_by_hour` | The five busiest pickup-to-drop-off zone pairs in each hour. |
 
 For pickups from midnight to 1 a.m., West Village to East Village ranked first with **1,940 trips**. [Saved route rankings](results/final/analytics/routes_by_hour.csv)
+
+## Run locally
+
+From the repository root, use Python 3.12 and JDK 21. The setup and smoke check work before the trip data is downloaded.
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+export SPARK_LOCAL_IP=127.0.0.1
+python -m src.analytics --smoke
+python -m unittest discover -s tests -v
+python scripts/download_data.py
+```
+
+The analytics CLI supports `--query all` to export the five tables. The benchmark CLI accepts `--config config/experiments.json` and a new `--output` directory. Use `--help` on either module for the full options.
 
 ## What the benchmarks showed
 
