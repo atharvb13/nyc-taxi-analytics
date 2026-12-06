@@ -1,61 +1,55 @@
 # Presenter notes
 
-COMPSCI 532 · Fall 2026 · Target finish **7:30**. The two screen demos and speaker handoffs are included. This leaves 1:30 before the nine-minute limit.
+COMPSCI 532 · Fall 2026 · Target finish **7:30**. Slide 3 includes 30 seconds in the terminal and slide 5 includes 20 seconds in the dashboard. The schedule leaves 1:30 before the nine-minute limit.
 
-Before presenting, open the [offline report](../results/final/report.html). From the repository root, activate the project environment and run the command under slide 3. Leave the completed terminal output on screen for the demo.
+Before presenting, open the [offline report](../results/final/report.html). From the repository root, activate the project environment and run the command under slide 3. Leave the cleaning counts and the first route visible in the terminal.
 
 ## 1. Scalable NYC Taxi Analytics & Distributed Query Performance Evaluation
 
 **Ankita · 0:00–0:25**
 
-How long should it take to answer a question about thirteen million taxi trips? That depends on the question, how Spark divides the work, and whether it has already read the data. We built a small analytics system so we could change one of those things at a time and measure the difference.
+Which New York taxi routes are busiest after midnight? And if we ask Spark that question several times, is it worth holding the trips in memory? We built a pipeline to answer the first question and a benchmark to answer the second. Both run on the same trip records.
 
 ## 2. Design Description
 
-**Ankita · 0:25–1:15**
+**Ankita · 0:25–1:30**
 
-We used Yellow Taxi records from January through April 2024. Each row describes one trip. One question is how many trips began in a given hour. Another is which pairs of zones had the most trips at that hour. Those two questions do different amounts of work. The first produces just 168 counts across a week. The second groups trips into routes, ranks those routes, and looks up both zone names. Atharv will show what goes into those answers.
+The project has two outputs. The first is a set of five tables you can use to ask questions about taxi travel. The data come from four monthly Yellow Taxi files published by New York City. We checked each trip before including it. If you open the zone report, for instance, the first drop-off row is Upper East Side North, with 584,266 trips. The second output is a performance report for the same pipeline. We wrote a runner that executes the SQL, times the work, and saves Spark’s stage records alongside each trial. That lets us trace a point on a chart back to the job that produced it. Atharv will walk through one route from the source files to the answer.
 
 ## 3. Design Description - Part 2
 
-**Atharv · 1:15–2:40**
+**Atharv · 1:30–3:00**
 
-Screen demo · 35 seconds within this slide. Before presenting, run the command below in the repo and leave the completed output visible. Switch to the terminal, point to the cleaning counts and first drop-off row, then return to the slides. If switching fails, use the same figures on this slide.
+Screen demo · 30 seconds within this slide. Before presenting, run the four-month command below from the repository root. Leave the cleaning counts and the first route row ready. Switch to that output while describing the midnight result, then return to slide 4.
 
 ```sh
-python -m src.analytics --query top_zones --zones data/raw/taxi_zone_lookup.csv data/raw/yellow_tripdata_2024-0[1-4].parquet
+python -m src.analytics --query routes_by_hour --zones data/raw/taxi_zone_lookup.csv data/raw/yellow_tripdata_2024-0[1-4].parquet
 ```
 
-The files look alike, but a field can arrive with different numeric types in different months. We check each file and cast the seven fields before we combine them. Here’s the output of the zone query. The first count is everything we read. The timestamp check removes 3,967 rows. The distance check removes no additional rows in these four files. The fare check removes another 194,117. Below the counts, Spark lists the busiest zones. Upper East Side North leads the drop-off list with just over 584,000 trips. That count uses exactly the rows that survived cleaning.
+Here’s how the route report works. We read each monthly file separately because a field such as passenger count can arrive as an integer in one file and a floating-point number in another. We cast the seven fields we use before combining the months. The cleaning step checks that drop-off follows pickup by at most 24 hours, and that distance and fare are present, finite, and nonnegative. In these files, the time check removed 3,967 trips and the fare check removed another 194,117. Now look at the first row of the route output. The hour is zero, meaning pickups from midnight up to one. We counted every pickup and drop-off zone pair in that hour across the four months, ranked them by trip count, and attached the zone names. West Village to East Village came first with 1,940 trips. The same query returns the top five for each of the other hours.
 
 ## 4. Tests
 
-**Manisha · 2:40–3:45**
+**Manisha · 3:00–4:45**
 
-We wanted an expected answer we could work out by hand. In our twelve-row fixture, some trips have bad timestamps, others have an invalid distance or fare. We check the count after each filter, so a failure points to the rule that caused it. We also know the five surviving trips belong in three specific hour buckets. Repartitioning and caching must give exactly those same counts. All ten tests passed. On the real data, two independent ways of grouping trips each account for every cleaned row. We also repeated the benchmark and compared the query results across runs.
+We tested failure cases where an answer could look reasonable and still be wrong. Take the zone lookup. If two names share ID 1, an ordinary join can duplicate a ranking row. If an ID has no name, an inner join can drop that zone entirely. We gave Spark both cases at once. Zone 1 appeared once with four pickups, and the unlisted zone 999 kept its one pickup. For fares, we added a twenty-dollar trip that went just two hundredths of a mile. Including it would give that trip a rate of a thousand dollars per mile. Our minimum distance rule excluded it, leaving four trips in zone 1 and a mean of three dollars and seven cents per mile. We also forced a query to fail and checked both attempts in the benchmark log. Finally, we repeated all twelve benchmark cases. Times moved slightly, but every measured result matched its earlier fingerprint and all five four-month reports matched row for row.
 
 ## 5. Experimental Results
 
-**Saurabh · 3:45–5:05**
+**Saurabh · 4:45–6:40**
 
-Both charts use two local Spark cores. Each bar is the median of three timed runs after one warm-up. On the left, we added a month at a time. The input grew from just under three million trips to just over thirteen million. Counting pickups took about four times as long for 4.4 times as many rows. On the right, we held January and February fixed and ran the route query. Four and eight partitions gave overlapping trial times. At thirty-two, Spark read about 103 mebibytes of shuffle data, up from 88 at four partitions. The larger task count gave our two cores more work to schedule. That’s a plausible reason for the slowdown here.
+Screen demo · 20 seconds within this slide. Open results/final/report.html before the talk. During the partition discussion, switch to its partition and shuffle charts, then return to slide 6. Both charts use the same Jan–Feb route query.
 
-## 6. Experimental Results
+We used one warm-up and three timed queries per case. For caching, we pooled two cases per condition and timed the two builds separately. On the left we kept the hourly pickup query fixed and added one month at a time. The input grew by a factor of 4.4, and the median time grew by a factor of four, from 0.77 to 3.10 seconds. On the right we kept the January and February trips fixed and asked for the top routes. Reading the cleaned trips from cache cut a repeat from 1.52 seconds to just under half a second. But filling the cache took 2.60 seconds and used 240 mebibytes. Saving about a second per query meant we needed three runs to recover that cost. We also tried four, eight, sixteen, and thirty-two partitions. Here are the stage measurements in the report. At thirty-two partitions Spark read about 103 mebibytes of shuffle data, up from 88 at four partitions. Four and eight had overlapping trial times. On these two local cores, simply adding partitions gave us no reliable speedup.
 
-**Saurabh · 5:05–6:30**
+## 6. Goals
 
-Screen demo · 25 seconds within this slide. Have results/final/report.html open locally. Show the cache chart, then the trial and stage logs under Data and run files. Return to the slides before 6:30. The chart on this slide is the fallback.
+**Manisha · 6:40–7:00**
 
-For this comparison we ran the same two-month route query with and without cached trips. Building the cache cost 2.60 seconds and used about 240 mebibytes. Each later query fell from 1.522 seconds to 0.485, a saving of just over a second. Two repeats still leave us behind once we pay for the build. On the third, caching starts to pay off. Here’s the report we generated from the benchmark logs. It shows the build as its own bar. The trial and stage logs are linked below it, so you can trace a bar back to the Spark jobs we timed. All the cache and partition trials gave the same route ranking.
+All four technical milestones are complete. The repository includes the commands, the input file checksums, and both sets of benchmark results. Someone rerunning it can compare their answers with ours. The team recording is the remaining deliverable.
 
-## 7. Goals
+## 7. Incomplete Goals and Possible Improvements
 
-**Manisha · 6:30–6:55**
+**Manisha · 7:00–7:30**
 
-The pipeline, five analytical queries, benchmark runner, and report are complete. The README includes the commands to reproduce them. We reran the correctness tests and all twelve benchmark cases. The remaining deliverable is the team recording.
-
-## 8. Incomplete Goals and Possible Improvements
-
-**Manisha · 6:55–7:30**
-
-We’ll record the walkthrough with all four teammates. Our results come from a single machine with two Spark cores. The first follow-up we would run is the same route query at one, two, and four cores with the same files. That would tell us whether extra partitions help when more cores are available. On this machine, caching paid for itself on the third route query.
+We have the demo commands and results ready for the recording. For a next experiment, I’d repeat the partition sweep with four cores. That would tell us whether the slowdown at thirty-two partitions persists when Spark can run more tasks at once. On this machine, if you’ll run the same two-month route query three times, building the cache is worth the wait.

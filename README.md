@@ -81,10 +81,10 @@ All trials ran on one host and shared one Spark session. The OS file cache was l
 ## Demo and slides
 
 ```sh
-python -m src.analytics --query top_zones --zones data/raw/taxi_zone_lookup.csv \
-  data/raw/yellow_tripdata_2024-01.parquet
+python -m src.analytics --query routes_by_hour --zones data/raw/taxi_zone_lookup.csv \
+  data/raw/yellow_tripdata_2024-0[1-4].parquet
 ```
 
-The command shows the cleaning counts and the zone ranking. Use [the route plan](results/final/partition_16.plan.txt) to point out the repartition and SQL exchanges, then open the [report](results/final/report.html) to compare the experiment timings.
+The command prints the cleaning counts and ranks five routes per pickup hour. The first row shows the busiest route from midnight to 1 a.m. across all four months, West Village to East Village with 1,940 trips. Open the [report](results/final/report.html) to see how route time and shuffle reads changed with partition count.
 
 The [milestone review](results/milestone-review.md) compares the saved results with an independent rerun. The [course presentation](slides/nyc-taxi-analytics.pptx) includes timed speaker notes. The [rehearsal copy](slides/speaker-notes.md) includes the four-month demo command and both screen cues. The talk is timed for 7 minutes 30 seconds.
